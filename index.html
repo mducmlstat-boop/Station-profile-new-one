@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Complete Station Report System</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Calibri:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>    
+    <style>
+        /* ========== GLOBAL STYLES ========== */
+      body { 
+    /* Use a Sans-Serif font for better print legibility */
+    font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; 
+    
+    /* Standard margins for a professional look */
+    margin: 30px; 
+    
+    /* Ensuring pure black for maximum contrast */
+    color: #000000; 
+    
+    /* Set background to pure white for printing efficiency and clarity */
+    background: #ffffff; 
+    
+    /* Improves the sharpness of the text */
+    -webkit-font-smoothing: antialiased;
+}
+        /* ========== CONTROLS ========== */
+        .control-panel { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .main-header { text-align: center; color: #002b5c; margin-bottom: 30px; border-bottom: 2px solid #002b5c; }
+        
+        input[type="file"] { padding: 8px; border: 1px solid #ccc; width: 300px; }
+        input[type="text"] { padding: 8px 12px; border: 1px solid #ccc; width: 200px; margin: 0 10px; }
+        
+        button { padding: 8px 20px; background: #b30000; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: 600; }
+        button:hover { background: #7a0000; }
+        .pdf-btn { background: #002b5c; margin-left: 15px; }
+        .pdf-btn:hover { background: #001a3a; }
+        
+        /* ========== TABLES ========== */
+        .station-header { text-align: center; padding: 10px; background: white; color: Black; border: 6px solid black; border-radius: 10px; margin-bottom: 20px; }
+        .station-main-title { font-size: 28px; font-weight: 700;}
+        
+        h2 { 
+            text-align: center; 
+            padding: 6px 0; 
+            margin-top: 25px; 
+	    margin-bottom: 0;
+            background: #FFD700; 
+            color: #000000;      
+            border-radius: 4px; 
+            font-weight: 700; 
+            text-transform: uppercase;
+            page-break-after: avoid; 
+        }
+        
+       table { 
+            width: 100%; 
+            border-collapse: collapse; 
+            margin: 0; 
+	font-size: 10pt; /* better for print */
+	font-family: "Times New Roman", Georgia, serif; /* print-friendly font */
+	background: white;
+            /* Allow table to break naturally */
+            page-break-inside: auto; 
+        }
+        
+        th, td { border: 1px solid #000 !important; padding: 2px; text-align: center; color: #000; }
+        th { background-color: #f2f2f2; font-weight: 600; }
+          /* ===== CUSTOM COLUMN WIDTHS (Fixed Layout) ===== */
+        
+        /* 1. CONTRACTS TABLE (#resultsTable7) */
+        #resultsTable7 { width: 100%; table-layout: fixed; }
+        #resultsTable7 th, #resultsTable7 td { word-wrap: break-word; overflow-wrap: break-word; }
+        
+        #resultsTable7 th:nth-child(1) { width: 4%; }  /* S.No (Small) */
+        #resultsTable7 th:nth-child(2) { width: 14%; } /* Contract */
+        #resultsTable7 th:nth-child(3) { width: 11%; } /* Sub Head */
+        #resultsTable7 th:nth-child(4) { width: 18%; } /* Name (Long) */
+        #resultsTable7 th:nth-child(5) { width: 9%; } /* Location (Medium) */
+        #resultsTable7 th:nth-child(6) { width: 11%; }  /* From */
+        #resultsTable7 th:nth-child(7) { width: 11%; }  /* To */
+        #resultsTable7 th:nth-child(8) { width: 13%; } /* ALF */
+        #resultsTable7 th:nth-child(9) { width: 8%; } /* Area */
+
+        /* 2. TRAINS DEALT TABLE (#resultsTable4) */
+        #resultsTable4 { width: 100%; table-layout: fixed; }
+        #resultsTable4 th:nth-child(1) { width: 5%; }  /* S.No (Small) */
+        #resultsTable4 th:nth-child(2) { width: 10%; } /* Train No */
+        #resultsTable4 th:nth-child(3) { width: 35%; } /* Train Name (Long) */
+        #resultsTable4 th:nth-child(4) { width: 8%; } /* Type */
+        #resultsTable4 th:nth-child(5) { width: 9%; } /* Arr */
+        #resultsTable4 th:nth-child(6) { width: 9%; } /* Dep */
+        #resultsTable4 th:nth-child(7) { width: 16%; } /* Freq */
+        #resultsTable4 th:nth-child(8) { width: 8%; } /* Freq */
+
+
+        #trainSummaryTable { width: 80%; margin: 0 auto 20px auto; border: 2px solid #002b5c; }
+        #trainSummaryTable th { background-color: #002b5c; color: white; }
+
+        /* ========== PDF BREAK RULES ========== */
+        .pdf-section {
+            page-break-inside: auto; 
+            margin-bottom: 20px;
+            display: none; /* Hide sections by default until data is matched */
+        }
+
+        .station-header {
+            display: block; /* Header remains visible */
+        }
+
+        tr { page-break-inside: avoid; break-inside: avoid; }
+        thead { display: table-header-group; }
+
+        @media print {
+            body { 
+                background: white; 
+                padding: 0; 
+                -webkit-print-color-adjust: exact !important; 
+                print-color-adjust: exact !important; 
+            }
+            .control-panel, button, #status { display: none !important; }
+            .pdf-section { margin-bottom: 20px; }
+            tr { page-break-inside: avoid !important; }
+        }
+
+        #status { margin-top: 10px; padding: 10px; font-weight: 600; }
+        .status-success { background: #d4edda; color: #155724; }
+        .status-error { background: #f8d7da; color: #721c24; }
+        .rev { font-weight: 600; }
+    </style>
+</head>
+
+<body>
+
+    <div class="control-panel">
+        <label>Select Excel File:</label>
+        <input type="file" id="fileInput" accept=".xlsx,.xls"/><br><br>
+        <label>Enter Station Code:</label>
+        <input type="text" id="searchQuery" placeholder="e.g. MDU"/>
+        <button onclick="searchAllData()">Search Data</button>
+        <button class="pdf-btn" onclick="generatePDF()">📄 Download PDF</button>
+        <div style="display:inline-block; margin-left:20px;">
+            <label><input type="radio" name="revFormat" value="original" checked> Original</label>
+            <label style="margin-left:15px;"><input type="radio" name="revFormat" value="lakhs"> Lakhs</label>
+            <label style="margin-left:15px;"><input type="radio" name="revFormat" value="crores"> Crores</label>
+        </div>
+    </div>
+    
+    <div id="status"></div>
+    
+    <div id="allTables">
+        <div class="station-header pdf-section">
+            <div id="stationMainTitle" class="station-main-title">-</div>
+            <div id="stationProfile" class="station-subtitle">-</div>
+            <div id="stationCategory" class="station-category">-</div>
+            <div id="stationMP" class="station-MP">-</div>
+            <div id="stationMLA" class="station-MLA">-</div>
+        </div>
+        
+        <div class="pdf-section">
+            <h2>Originating Passengers, Revenue & Footfall</h2>
+            <table id="resultsTable1">
+                <thead>
+                    <tr><th>Year</th><th colspan="3">Annual</th><th colspan="3">Per Day</th></tr>
+                    <tr><th></th><th>Passenger</th><th>Revenue</th><th>Footfall</th><th>Passenger</th><th>Revenue</th><th>Footfall</th></tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <div class="pdf-section">
+            <h2>Station Revenue</h2>
+            <table id="resultsTable11">
+                <thead>
+                    <tr><th>Year</th><th>UTS</th><th>PRS</th><th>Parcel</th><th>Goods</th><th>Total</th><th>Average per day</th></tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <div class="pdf-section">
+            <h2>Counters and Staff</h2>
+            <table id="resultsTable5">
+                <thead>
+                    <tr><th>S.No</th><th>Counter</th><th>PRS Timings</th><th>UTS Timings</th><th>Staff Manned</th><th>Staff Sanctioned / Actual</th><th>ATVM Machine</th><th>ATVM Facilitator</th></tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <div class="pdf-section">
+            <h2>Unreserved Tickets</h2>
+            <table id="resultsTable2">
+                <thead>
+                    <tr><th>Year</th><th colspan="3">Annual</th><th colspan="3">Per Day</th></tr>
+                    <tr><th></th><th>Tickets</th><th>Passenger</th><th>Earnings</th><th>Tickets</th><th>Passengers</th><th>Earnings</th></tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <div class="pdf-section">
+            <h2>Reserved Tickets</h2>
+            <table id="resultsTable3">
+                <thead>
+                    <tr><th>Year</th><th colspan="4">Annual</th><th colspan="4">Per Day</th></tr>
+                    <tr><th></th><th>Forms</th><th>Tickets</th><th>Passenger</th><th>Earnings</th><th>Forms</th><th>Tickets</th><th>Passengers</th><th>Earnings</th></tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <div class="pdf-section">
+            <h2>Parcel Revenue</h2>
+            <table id="resultsTable6">
+                <thead>
+                    <tr><th>Year</th><th colspan="3">Non-Lease</th><th colspan="2">Lease</th><th colspan="2">Total</th><th colspan="2">Per Day</th></tr>
+                    <tr><th></th><th>Parcel</th><th>Wt</th><th>Rev</th><th>Wt</th><th>Rev</th><th>Wt</th><th>Rev</th><th>Wt</th><th>Rev</th></tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <div class="pdf-section" id="trainsSection">
+            <h2>Trains Dealt</h2>
+            <table id="trainSummaryTable"><thead></thead><tbody></tbody></table>
+            <table id="resultsTable4">
+                <thead>
+                    <tr><th>S.No</th><th>Train No</th><th>Train name</th><th>Type</th><th>Arr</th><th>Dep</th><th>Frequency</th><th>Occupancy %</th></tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <div class="pdf-section">
+            <h2>Contracts</h2>
+            <table id="resultsTable7">
+                <thead>
+                    <tr><th>S.No</th><th>Contract</th><th>Sub Head</th><th>Name</th><th>Location</th><th>From</th><th>To</th><th>ALF</th><th>Area</th></tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <div class="pdf-section">
+            <h2>Retiring Rooms</h2>
+            <table id="resultsTable9">
+                <thead>
+                    <tr><th>Year</th><th>Earnings Capacity</th><th>Actual Earnings</th><th>% age Utilisation</th></tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <div class="pdf-section">
+            <h2>OSOP</h2>
+            <table id="resultsTable10">
+                <thead>
+                    <tr><th>Product</th><th>Allotment</th><th>Registration Fee</th><th>Allotted Period</th><th>No of Allotments</th><th>No of Beneficiary</th><th>Overall Total Earnings</th></tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <div class="pdf-section">
+            <h2>Parking Permit</h2>
+            <table id="resultsTable12">
+                <thead>
+                    <tr><th>Type of Vehicle</th><th>Sanctioned</th><th>Permitted</th><th>Vacant</th><th> Permit Fee per vehicle</th></tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <div id="amenitiesSection" class="pdf-section">
+            <h2>Minimum Essential Amenities</h2>
+            <div id="amenitiesResult" style="overflow-x:auto;"></div>
+        </div>
+    </div>
+
+    <script>
+        let allWorkbookData = [], stationsData = [], normsData = [], amenitiesData = [];
+        
+        document.getElementById("fileInput").addEventListener("change", function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = evt => {
+                try {
+                    const wb = XLSX.read(evt.target.result, { type: "binary" });
+                    allWorkbookData = wb.SheetNames.map((name, index) => ({
+                        name: name,
+                        data: XLSX.utils.sheet_to_json(wb.Sheets[name]),
+                        index: index
+                    }));
+                    
+                    stationsData = allWorkbookData.find(s => {
+                        const h = s.data[0] ? Object.keys(s.data[0]) : [];
+                        return (h.includes("Platform No") && h.includes("Category")) || s.name.toUpperCase() === "STATIONS";
+                    })?.data || [];
+
+                    normsData = allWorkbookData.find(s => {
+                        const h = s.data[0] ? Object.keys(s.data[0]) : [];
+                        return h.includes("Amenity") && h.includes("NSG1");
+                    })?.data || [];
+
+                    amenitiesData = allWorkbookData.find(s => {
+                        const h = s.data[0] ? Object.keys(s.data[0]) : [];
+                        return h.includes("Values") && h.includes("Grand Total");
+                    })?.data || [];
+                    
+                    updateStatus(`✅ File loaded! ${allWorkbookData.length} sheets found.`, 'success');
+                } catch (error) { updateStatus("❌ Error loading file", 'error'); }
+            };
+            reader.readAsBinaryString(file);
+        });
+        
+        function updateStatus(msg, type) {
+            const el = document.getElementById("status");
+            el.textContent = msg;
+            el.className = type === 'success' ? 'status-success' : 'status-error';
+        }
+
+        function detectSheetType(sheet) {
+            const name = sheet.name.toUpperCase();
+            const headers = sheet.data.length > 0 ? Object.keys(sheet.data[0]).map(k => k.trim()) : [];
+
+            // Robust Header/Name Identification Strategy
+            if (headers.includes("Earnings Capacity") || name.includes("RR")) return 9;
+            if (headers.includes("Product") || name.includes("OSOP")) return 10;
+            if (headers.includes("Profile") && headers.includes("StationName")) return 8;
+            if (name.includes("TRAIN COUNT") || (headers.includes("Daily") && headers.includes("Avg/day"))) return 11;
+            if (headers.includes("Train Name") && headers.includes("Arr")) return 4;
+            if ((headers.includes("UTS") && headers.includes("PRS") && headers.includes("TOTAL")) || name.includes("TOTAL REVENUE")) return 12;
+            if (headers.includes("Parking permit fee") || headers.includes("permitted") || name.includes("PARKING")) return 13;
+            if (headers.includes("Counter") || headers.includes("PRS Timings")) return 5;
+            if (headers.includes("Non Lease Parcels") || name.includes("PARCEL")) return 6;
+            if (headers.includes("Contract") || name.includes("CONTRACT")) return 7;
+            if (headers.includes("Forms (Annual)")) return 3;
+            if (headers.includes("Tickets (Annual)")) return 2;
+            if (headers.includes("Footfall (Annual)")) return 1;
+
+            return 0; // Return 0 if unrecognized instead of index fallback
+        }
+
+        function searchAllData() {
+            const q = document.getElementById("searchQuery").value.trim().toUpperCase();
+            if (!q || !allWorkbookData.length) return alert("Please load file and enter code");
+            
+            // Hide all report sections by default
+            document.querySelectorAll('.pdf-section').forEach(section => {
+                if (!section.classList.contains('station-header')) {
+                    section.style.display = 'none';
+                }
+            });
+
+            // Clear table contents
+            document.querySelectorAll('table tbody').forEach(tb => tb.innerHTML = "");
+            document.querySelectorAll('table thead').forEach(th => {
+                if (th.parentNode.id === 'trainSummaryTable') th.innerHTML = "";
+            });
+            
+            let dataFound = false;
+
+            allWorkbookData.forEach((sheet) => {
+                const sheetType = detectSheetType(sheet);
+                let selector = "";
+
+                switch(sheetType) {
+                    case 1: selector = "#resultsTable1 tbody"; break;
+                    case 2: selector = "#resultsTable2 tbody"; break;
+                    case 3: selector = "#resultsTable3 tbody"; break;
+                    case 4: selector = "#resultsTable4 tbody"; break; 
+                    case 5: selector = "#resultsTable5 tbody"; break;
+                    case 6: selector = "#resultsTable6 tbody"; break;
+                    case 7: selector = "#resultsTable7 tbody"; break;
+                    case 8: displayStationDetails(sheet.data, q); return; 
+                    case 9: selector = "#resultsTable9 tbody"; break;
+                    case 10: selector = "#resultsTable10 tbody"; break; 
+                    case 11: selector = "#trainSummaryTable tbody"; break; 
+                    case 12: selector = "#resultsTable11 tbody"; break; 
+                    case 13: selector = "#resultsTable12 tbody"; break; 
+                }
+
+                if (selector) {
+                    if (displayReportResults(sheet.data, selector, q, sheetType)) dataFound = true;
+                }
+            });
+
+            if (stationsData.length && amenitiesData.length) {
+                loadAmenitiesData(q);
+            }
+
+            setTimeout(convertRevenueFormat, 200);
+            updateStatus(dataFound ? `✅ Data loaded for ${q}` : `⚠️ No report data for ${q}`, dataFound ? 'success' : 'error');
+        }
+
+        function displayReportResults(data, selector, query, sheetNo) {
+            const tbody = document.querySelector(selector);
+            if (!tbody || !data || !data.length) return false;
+
+            const rows = data.filter(r => {
+                const sCode = String(r["Station Code"] || r["Station"] || "").toUpperCase().trim();
+                const loc = String(r["Locaation"] || "").toUpperCase().trim();
+                return sCode === query || loc.includes(query);
+            });
+
+            if (!rows.length) return false;
+
+            // Display section if records are found
+            const section = tbody.closest('.pdf-section');
+            if (section) section.style.display = 'block';
+
+            const allowedSummaryCols = ['Daily', 'Bi', 'Tri', '4 days', '6days', 'Week', 'Avg/day'];
+            if (sheetNo === 11) {
+                const table = document.getElementById('trainSummaryTable');
+                const thead = table.querySelector('thead');
+                if (thead.innerHTML === "") {
+                    const cols = Object.keys(rows[0]).filter(k => allowedSummaryCols.includes(k));
+                    let headerRow = "<tr>";
+                    cols.forEach(c => headerRow += `<th>${c}</th>`);
+                    headerRow += "</tr>";
+                    thead.innerHTML = headerRow;
+                }
+            }
+
+            rows.forEach((r, idx) => {
+                const tr = document.createElement("tr");
+                const clean = (val, isRev) => {
+                    if (val == null || val === '') return '';
+                    if (!isNaN(val) && Number(val) !== 0) {
+                        return isRev ? `₹ ${Math.round(Number(val)).toLocaleString('en-IN')}` : Math.round(Number(val)).toLocaleString('en-IN');
+                    }
+                    return val;
+                };
+
+                let html = "";
+                switch(sheetNo) {
+                    case 1: html = `<td>${clean(r['Year'])}</td><td>${clean(r['Passenger (Annual)'])}</td><td class="rev">${clean(r['Revenue (Annual)'], true)}</td><td>${clean(r['Footfall (Annual)'])}</td><td>${clean(r['Passenger (Per Day)'])}</td><td>${clean(r['Revenue (Per Day)'], true)}</td><td>${clean(r['Footfall (Per Day)'])}</td>`; break;
+                    case 2: html = `<td>${clean(r['Year'])}</td><td>${clean(r['Tickets (Annual)'])}</td><td>${clean(r['Passenger (Annual)'])}</td><td class="rev">${clean(r['Earnings (Annual)'], true)}</td><td>${clean(r['Tickets (Per Day)'])}</td><td>${clean(r['Passenger (Per Day)'])}</td><td>${clean(r['Earnings (Per Day)'], true)}</td>`; break;
+                    case 3: html = `<td>${clean(r['Year'])}</td><td>${clean(r['Forms (Annual)'])}</td><td>${clean(r['Tickets (Annual)'])}</td><td>${clean(r['Passenger (Annual)'])}</td><td class="rev">${clean(r['Earnings (Annual)'], true)}</td><td>${clean(r['Forms (Per Day)'])}</td><td>${clean(r['Tickets (Per Day)'])}</td><td>${clean(r['Passenger (Per Day)'])}</td><td>${clean(r['Earnings (Per Day)'], true)}</td>`; break;
+                    case 4: html = `<td>${idx+1}</td><td>${(r['Train'] || r['Train No'] || '')}</td><td>${clean(r['Train Name'])}</td><td>${clean(r['Type'])}</td><td>${formatTime(r['Arr'])}</td><td>${formatTime(r['Dep'])}</td><td>${clean(r['Frequency'])}</td><td>${clean(r['Occupancy'])}</td>`; break;
+                    case 5: html = `<td>${idx+1}</td><td>${clean(r['Counter'])}</td><td>${clean(r['PRS Timing'])}</td><td>${clean(r['UTS Timing'])}</td><td>${clean(r['Staff'])}</td><td>${clean(r['vacan'] || r['Staff Sanctioned / Actual'])}</td><td>${clean(r['ATVM Machine'])}</td><td>${clean(r['ATVM Facilitator'])}</td>`; break;
+                    case 6: html = `<td>${clean(r['Year'])}</td><td>${clean(r['Non Lease Parcels'])}</td><td>${clean(r['Non Lease Weight'])}</td><td>${clean(r['Non Lease Amount'], true)}</td><td>${clean(r['Lease Weight'])}</td><td>${clean(r['Lease Amount'], true)}</td><td>${clean(r['Total weight'])}</td><td class="rev">${clean(r['Total Amount'], true)}</td><td>${clean(r['Weight per day'])}</td><td>${clean(r['Amount per day'], true)}</td>`; break;
+                    case 7: html = `<td>${idx+1}</td><td>${clean(r['Contract'])}</td><td>${clean(r['Sub Head'])}</td><td>${clean(r['Name'])}</td><td>${clean(r['Location'])}</td><td>${clean(r['Period From'])}</td><td>${clean(r['Period To'])}</td><td>${clean(r['ALF'], true)}</td><td>${clean(r['Area'])}</td>`; break;
+                    case 9: html = `<td>${clean(r['Year'])}</td><td>${clean(r['Earnings Capacity'])}</td><td>${clean(r['Actual Earnings'])}</td><td>${clean(r['Utilisation percentage'])}</td>`; break;
+                    case 10: html = `<td>${clean(r['Product'])}</td><td>${clean(r['Allotment'] || r['Allotment '])}</td><td class="rev">${clean(r['Registration fee'], true)}</td><td>${clean(r['Alloted period'])}</td><td>${clean(r['No. of Allotments'])}</td><td>${clean(r['No. of Benificiary'])}</td><td>${clean(r['Over all total'], true)}</td>`; break;
+                    case 11: 
+                        const cols = Object.keys(rows[0]).filter(k => allowedSummaryCols.includes(k));
+                        cols.forEach(c => {
+                            let val = r[c];
+                            if (c === "Avg/day" && !isNaN(val)) val = Number(val).toFixed(0);
+                            html += `<td>${val}</td>`;
+                        });
+                        break;
+                    case 12: 
+                        const hasData = [r['UTS'], r['PRS'], r['PARCEL']||r['Parcel'], r['GOODS']||r['Goods'], r['TOTAL']||r['Total']].some(val => val != null && val !== "" && val !== 0 && val !== "0");
+                        if (!hasData) return;
+                        
+                        html = `
+                        <td>${clean(r['Year'])}</td>
+                        <td class="rev">${clean(r['UTS'], true)}</td>
+                        <td class="rev">${clean(r['PRS'], true)}</td>
+                        <td class="rev">${clean(r['PARCEL'] || r['Parcel'], true)}</td>
+                        <td class="rev">${clean(r['GOODS'] || r['Goods'], true)}</td>
+                        <td class="rev">${clean(r['TOTAL'] || r['Total'], true)}</td>
+                        <td>${clean(r['Avg per day'] || r['Average per day'], true)}</td>`;
+                        break;
+                    case 13: // ADDED: Parking Permit
+                        html = `
+                        <td>${clean(r['Type of Vehicle'] || r['Vehicle Type'] || r['Type'])}</td>
+                        <td>${clean(r['Sanctioned'])}</td>
+                        <td>${clean(r['permitted'] || r['Permitted'])}</td>
+                        <td>${clean(r['Vacant'])}</td>
+                        <td class="rev">${clean(r['Parking permit fee'] || r['Fee'], true)}</td>`;
+                        break;
+                }
+                if (html) {
+                    tr.innerHTML = html;
+                    tbody.appendChild(tr);
+                }
+            });
+            return true;
+        }
+
+        function displayStationDetails(data, q) {
+            const row = data.find(r => String(r['Station'] || r['Station Code'] || "").toUpperCase() === q);
+            if (!row) {
+                document.getElementById("stationMainTitle").innerText = `${q} (Not Found)`;
+                return;
+            }
+            document.getElementById("stationMainTitle").innerText = `${row["StationName"]} (${q})`;
+            document.getElementById("stationProfile").innerText = row["Profile"] || "-";
+            document.getElementById("stationCategory").innerText = row["Category"] || "-";
+            document.getElementById("stationMP").innerText = row["MP"] || "-";
+            document.getElementById("stationMLA").innerText = row["MLA"] || "-";
+        }
+
+        function loadAmenitiesData(code) {
+            const section = document.getElementById("amenitiesSection");
+            let station = stationsData.find(s => s["Station Code"] === code);
+            let category = station ? station["Category"] : null;
+
+            if (!category) {
+                const profile = allWorkbookData.find(s => s.name.toUpperCase().includes("PROFILE"))?.data.find(r => r["Station"] === code);
+                category = profile ? profile["Category"] : null;
+            }
+
+            if (!category || !amenitiesData.length) {
+                section.style.display = 'none';
+                return;
+            }
+            
+            const rows = amenitiesData.filter(r => r["Station Code"] === code);
+            if (rows.length === 0) {
+                section.style.display = 'none';
+                return;
+            }
+
+            section.style.display = 'block';
+            
+            const cols = Object.keys(rows[0] || {}).filter(k => {
+                return !["Station Code","Values","Grand Total"].includes(k) && 
+                       !k.includes("__EMPTY") &&
+                       rows.some(r=>r[k]);
+            });
+            
+            let h = `<table><thead><tr><th>Amenity</th><th>Norm (${category})</th>` + cols.map(c=>`<th>PF ${c}</th>`).join('') + `</tr></thead><tbody>`;
+            rows.forEach(r => {
+                const norm = (normsData.find(n => n["Amenity"] === r["Values"]) || {})[category] || "-";
+                h += `<tr><td>${r["Values"]}</td><td>${norm}</td>` + cols.map(c=>`<td>${r[c]||""}</td>`).join('') + `</tr>`;
+            });
+            document.getElementById("amenitiesResult").innerHTML = h + `</tbody></table>`;
+        }
+
+        function formatTime(v) {
+            if (v == null || v === '') return '';
+            if (!isNaN(v)) {
+                let m = Math.round(v*24*60);
+                return `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;
+            }
+            return v;
+        }
+
+        function convertRevenueFormat() {
+            const m = document.querySelector("input[name='revFormat']:checked").value;
+            document.querySelectorAll(".rev").forEach(td => {
+                const n = parseFloat(td.innerText.replace(/[₹,]/g, ""));
+                if (!isNaN(n)) td.innerText = m === "original" ? `₹ ${Math.round(n).toLocaleString('en-IN')}` : m === "lakhs" ? `${(n/100000).toFixed(2)} Lakh` : `${(n/10000000).toFixed(2)} Cr`;
+            });
+        }
+
+        function generatePDF() {
+            const searchValue = document.getElementById("searchQuery").value.trim();
+            const originalTitle = document.title;
+            document.title = searchValue ? `${searchValue}_Report` : 'StationReport';
+            window.print();
+            document.title = originalTitle;
+        }
+
+        document.querySelectorAll('input[name="revFormat"]').forEach(r => r.addEventListener("change", convertRevenueFormat));
+    </script>
+</body>
+</html>
